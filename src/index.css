@@ -1,0 +1,128 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Unbounded", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  .dark {
+    color-scheme: dark;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    background-color: #F6FBFB;
+    color: #1D2F33;
+    scroll-behavior: smooth;
+  }
+
+  .dark html,
+  html.dark {
+    background-color: #0E171A;
+    color: #EAF6F6;
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.miku-soft-aura {
+  background:
+    radial-gradient(60% 55% at 12% 10%, rgba(125, 224, 216, 0.24) 0%, transparent 70%),
+    radial-gradient(48% 50% at 88% 18%, rgba(247, 196, 222, 0.22) 0%, transparent 72%),
+    linear-gradient(180deg, #FBFEFE 0%, #F2FAFA 100%);
+}
+
+.dark .miku-soft-aura {
+  background:
+    radial-gradient(60% 55% at 12% 10%, rgba(57, 197, 187, 0.16) 0%, transparent 70%),
+    radial-gradient(48% 50% at 88% 18%, rgba(230, 115, 170, 0.13) 0%, transparent 72%),
+    linear-gradient(180deg, #101B1F 0%, #0D1619 100%);
+}
+
+.miku-card {
+  background-color: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(12px);
+  border: 1px solid #DCEEEB;
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.95),
+    0 18px 44px -26px rgba(45, 136, 130, 0.24);
+}
+
+.dark .miku-card {
+  background-color: rgba(21, 34, 38, 0.92);
+  border-color: #253D42;
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.04),
+    0 18px 44px -26px rgba(0, 0, 0, 0.55);
+}
+
+.miku-mint-card {
+  background: linear-gradient(155deg, #F0FBFB 0%, #E3F6F5 100%);
+  border: 1px solid #C3EAE6;
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.9),
+    0 18px 40px -24px rgba(57, 197, 187, 0.26);
+}
+
+.dark .miku-mint-card {
+  background: linear-gradient(155deg, #15282B 0%, #122327 100%);
+  border-color: #284A4D;
+  box-shadow:
+    inset 0 1px 0 0 rgba(125, 224, 216, 0.06),
+    0 18px 40px -24px rgba(0, 0, 0, 0.5);
+}
+
+.miku-blush-card {
+  background: linear-gradient(155deg, #FFF9FC 0%, #FDF0F6 100%);
+  border: 1px solid #F3D2E3;
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.9),
+    0 18px 40px -24px rgba(216, 75, 140, 0.16);
+}
+
+.dark .miku-blush-card {
+  background: linear-gradient(155deg, #251B23 0%, #1F171E 100%);
+  border-color: #462D3D;
+  box-shadow:
+    inset 0 1px 0 0 rgba(242, 155, 195, 0.06),
+    0 18px 40px -24px rgba(0, 0, 0, 0.5);
+}
+
+.miku-pass-card {
+  background: linear-gradient(145deg, #FFFFFF 0%, #EDFBF9 58%, #FDF2F8 100%);
+  border: 1px solid #BEE7E3;
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.95),
+    0 24px 52px -26px rgba(57, 197, 187, 0.34);
+}
+
+.dark .miku-pass-card {
+  background: linear-gradient(145deg, #18292E 0%, #14262A 58%, #241A24 100%);
+  border-color: #2B4C51;
+  box-shadow:
+    inset 0 1px 0 0 rgba(125, 224, 216, 0.08),
+    0 24px 52px -26px rgba(0, 0, 0, 0.65);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

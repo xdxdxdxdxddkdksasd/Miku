@@ -1,0 +1,6 @@
+{
+  "name": "Клан Микуево — Набор в Minecraft клан",
+  "description": "Подача заявок и тикет-система отбора в Minecraft клан Микуево: PvP, билдеры, редстоун и фарм.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,326 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny all paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'likermslama@gmail.com';
+    }
+
+    function isOfficer() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidTicket(data) {
+      return data.keys().hasAll([
+        'ticketCode', 'applicantUid', 'applicantEmail', 'callsign', 'contact',
+        'age', 'timezonePrime', 'targetSquad', 'gameAndRole', 'hoursPlayed',
+        'experience', 'portfolioUrl', 'status', 'assignedClan', 'decisionNote',
+        'reviewedByUid', 'reviewedByName', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ticketCode', 'applicantUid', 'applicantEmail', 'callsign', 'contact',
+        'age', 'timezonePrime', 'targetSquad', 'gameAndRole', 'hoursPlayed',
+        'experience', 'portfolioUrl', 'notifyByEmail', 'status', 'assignedClan', 'decisionNote',
+        'reviewedByUid', 'reviewedByName', 'createdAt', 'updatedAt'
+      ])
+      && data.ticketCode is string && data.ticketCode.size() >= 8 && data.ticketCode.size() <= 24 && data.ticketCode.matches('^MKV-[0-9]{4,6}$')
+      && data.applicantUid is string && isValidId(data.applicantUid)
+      && data.applicantEmail is string && data.applicantEmail.size() >= 3 && data.applicantEmail.size() <= 160
+      && data.callsign is string && data.callsign.size() >= 2 && data.callsign.size() <= 32
+      && data.contact is string && data.contact.size() >= 2 && data.contact.size() <= 64
+      && data.age is int && data.age >= 14 && data.age <= 80
+      && data.timezonePrime is string && data.timezonePrime.size() >= 2 && data.timezonePrime.size() <= 64
+      && data.targetSquad is string && data.targetSquad.size() <= 24 && data.targetSquad in ['collector', 'farmer', 'builder', 'pvp', 'farm']
+      && data.gameAndRole is string && data.gameAndRole.size() >= 2 && data.gameAndRole.size() <= 80
+      && data.hoursPlayed is int && data.hoursPlayed >= 0 && data.hoursPlayed <= 50000
+      && data.experience is string && data.experience.size() >= 10 && data.experience.size() <= 1200
+      && data.portfolioUrl is string && data.portfolioUrl.size() <= 256
+      && (!('notifyByEmail' in data) || data.notifyByEmail is bool)
+      && data.status is string && data.status.size() <= 24 && data.status in ['pending', 'in_review', 'accepted', 'rejected']
+      && data.assignedClan is string && data.assignedClan.size() <= 80
+      && data.decisionNote is string && data.decisionNote.size() <= 800
+      && data.reviewedByUid is string && data.reviewedByUid.size() <= 128
+      && data.reviewedByName is string && data.reviewedByName.size() <= 64
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidMessage(data, ticketId) {
+      return data.keys().hasAll([
+        'ticketId', 'ticketApplicantUid', 'senderUid', 'senderName', 'senderRole', 'body', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'ticketId', 'ticketApplicantUid', 'senderUid', 'senderName', 'senderRole', 'body', 'createdAt'
+      ])
+      && data.ticketId is string && data.ticketId == ticketId && isValidId(data.ticketId)
+      && data.ticketApplicantUid is string && isValidId(data.ticketApplicantUid)
+      && data.senderUid is string && isValidId(data.senderUid)
+      && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 64
+      && data.senderRole is string && data.senderRole.size() <= 16 && data.senderRole in ['applicant', 'officer']
+      && data.body is string && data.body.size() >= 1 && data.body.size() <= 1000
+      && data.createdAt is timestamp;
+    }
+
+    function isValidAdmin(data, uid) {
+      return data.keys().hasAll(['uid', 'callsign', 'roleTitle', 'addedByUid', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'callsign', 'roleTitle', 'addedByUid', 'createdAt'])
+        && data.uid is string && data.uid == uid && isValidId(data.uid)
+        && data.callsign is string && data.callsign.size() >= 2 && data.callsign.size() <= 64
+        && data.roleTitle is string && data.roleTitle.size() >= 2 && data.roleTitle.size() <= 64
+        && data.addedByUid is string && isValidId(data.addedByUid)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStaffMember(data, memberId) {
+      return data.keys().hasAll([
+        'id', 'callsign', 'staffRole', 'squad', 'bio', 'contact', 'order', 'addedByUid', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'id', 'callsign', 'staffRole', 'squad', 'bio', 'contact', 'order', 'addedByUid', 'createdAt', 'updatedAt'
+      ])
+      && data.id is string && data.id == memberId && data.id.size() >= 1 && data.id.size() <= 64 && isValidId(data.id)
+      && data.callsign is string && data.callsign.size() >= 2 && data.callsign.size() <= 32
+      && data.staffRole is string && data.staffRole.size() >= 2 && data.staffRole.size() <= 48
+      && data.squad is string && data.squad.size() <= 24 && data.squad in ['leader', 'collector', 'farmer', 'builder']
+      && data.bio is string && data.bio.size() >= 4 && data.bio.size() <= 240
+      && data.contact is string && data.contact.size() >= 2 && data.contact.size() <= 64
+      && data.order is int && data.order >= 0 && data.order <= 999
+      && data.addedByUid is string && isValidId(data.addedByUid)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidSnakeScore(data, uid) {
+      return data.keys().hasAll([
+        'uid', 'callsign', 'score', 'speed', 'gamesPlayed', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'uid', 'callsign', 'score', 'speed', 'gamesPlayed', 'updatedAt'
+      ])
+      && data.uid is string && data.uid == uid && isValidId(data.uid)
+      && data.callsign is string && data.callsign.size() >= 2 && data.callsign.size() <= 32
+      && data.score is int && data.score >= 0 && data.score <= 99999
+      && data.speed is string && data.speed.size() <= 16 && data.speed in ['chill', 'normal', 'fast']
+      && data.gamesPlayed is int && data.gamesPlayed >= 1 && data.gamesPlayed <= 999999
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidFunFact(data, factId) {
+      return data.keys().hasAll([
+        'id', 'text', 'category', 'authorName', 'addedByUid', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'id', 'text', 'category', 'authorName', 'addedByUid', 'createdAt'
+      ])
+      && data.id is string && data.id == factId && data.id.size() >= 1 && data.id.size() <= 64 && isValidId(data.id)
+      && data.text is string && data.text.size() >= 8 && data.text.size() <= 220
+      && data.category is string && data.category.size() >= 2 && data.category.size() <= 32
+      && data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 32
+      && data.addedByUid is string && isValidId(data.addedByUid)
+      && data.createdAt is timestamp;
+    }
+
+    match /tickets/{ticketId} {
+      allow get: if isValidId(ticketId) && isVerifiedUser() && (
+        existing().applicantUid == request.auth.uid || isOfficer()
+      );
+
+      allow list: if isVerifiedUser() && (
+        resource.data.applicantUid == request.auth.uid || isBootstrappedAdmin() || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+
+      allow create: if isValidId(ticketId)
+        && isVerifiedUser()
+        && isValidTicket(incoming())
+        && incoming().applicantUid == request.auth.uid
+        && incoming().applicantEmail == request.auth.token.email
+        && incoming().status == 'pending'
+        && incoming().assignedClan == ''
+        && incoming().decisionNote == ''
+        && incoming().reviewedByUid == ''
+        && incoming().reviewedByName == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(ticketId)
+        && isVerifiedUser()
+        && isValidTicket(incoming())
+        && incoming().ticketCode == existing().ticketCode
+        && incoming().applicantUid == existing().applicantUid
+        && incoming().applicantEmail == existing().applicantEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            existing().applicantUid == request.auth.uid
+            && incoming().status == existing().status
+            && incoming().assignedClan == existing().assignedClan
+            && incoming().decisionNote == existing().decisionNote
+            && incoming().reviewedByUid == existing().reviewedByUid
+            && incoming().reviewedByName == existing().reviewedByName
+            && (
+              (
+                existing().status == 'pending'
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'contact', 'timezonePrime', 'experience', 'portfolioUrl', 'notifyByEmail', 'updatedAt'
+                ])
+              )
+              ||
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'notifyByEmail', 'updatedAt'
+              ])
+            )
+          )
+          ||
+          (
+            isOfficer()
+            && incoming().reviewedByUid == request.auth.uid
+            && incoming().reviewedByName.size() >= 1
+            && (incoming().status != 'accepted' || (incoming().assignedClan.size() >= 2 && incoming().decisionNote.size() >= 2))
+            && (incoming().status != 'rejected' || incoming().decisionNote.size() >= 2)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'assignedClan', 'decisionNote', 'reviewedByUid', 'reviewedByName', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow get: if isValidId(ticketId) && isValidId(messageId) && isVerifiedUser() && (
+          get(/databases/$(database)/documents/tickets/$(ticketId)).data.applicantUid == request.auth.uid
+          || isOfficer()
+        );
+
+        allow list: if isValidId(ticketId) && isVerifiedUser() && (
+          resource.data.ticketApplicantUid == request.auth.uid
+          || isBootstrappedAdmin()
+          || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+
+        allow create: if isValidId(ticketId) && isValidId(messageId)
+          && isVerifiedUser()
+          && isValidMessage(incoming(), ticketId)
+          && incoming().senderUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/tickets/$(ticketId))
+          && incoming().ticketApplicantUid == get(/databases/$(database)/documents/tickets/$(ticketId)).data.applicantUid
+          && (
+            (incoming().senderRole == 'applicant' && incoming().ticketApplicantUid == request.auth.uid)
+            || (incoming().senderRole == 'officer' && isOfficer())
+          );
+
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isVerifiedUser() && (
+        uid == request.auth.uid || isOfficer()
+      );
+      allow list: if isBootstrappedAdmin() || (
+        isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+      allow create: if isValidId(uid)
+        && isOfficer()
+        && isValidAdmin(incoming(), uid)
+        && incoming().addedByUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(uid)
+        && isOfficer()
+        && isValidAdmin(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().addedByUid == existing().addedByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['callsign', 'roleTitle']);
+      allow delete: if isValidId(uid) && isBootstrappedAdmin() && uid != request.auth.uid;
+    }
+
+    match /staff/{memberId} {
+      allow get: if isValidId(memberId);
+      allow list: if true;
+      allow create: if isValidId(memberId)
+        && isOfficer()
+        && isValidStaffMember(incoming(), memberId)
+        && incoming().addedByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(memberId)
+        && isOfficer()
+        && isValidStaffMember(incoming(), memberId)
+        && incoming().id == existing().id
+        && incoming().addedByUid == existing().addedByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'callsign', 'staffRole', 'squad', 'bio', 'contact', 'order', 'updatedAt'
+        ]);
+      allow delete: if isValidId(memberId) && isOfficer();
+    }
+
+    match /snakeScores/{uid} {
+      allow get: if isValidId(uid);
+      allow list: if true;
+      allow create: if isValidId(uid)
+        && isVerifiedUser()
+        && uid == request.auth.uid
+        && isValidSnakeScore(incoming(), uid)
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(uid)
+        && isVerifiedUser()
+        && uid == request.auth.uid
+        && isValidSnakeScore(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().score >= existing().score
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'callsign', 'score', 'speed', 'gamesPlayed', 'updatedAt'
+        ]);
+      allow delete: if isValidId(uid) && isOfficer();
+    }
+
+    match /funFacts/{factId} {
+      allow get: if isValidId(factId);
+      allow list: if true;
+      allow create: if isValidId(factId)
+        && isOfficer()
+        && isValidFunFact(incoming(), factId)
+        && incoming().addedByUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(factId)
+        && isOfficer()
+        && isValidFunFact(incoming(), factId)
+        && incoming().id == existing().id
+        && incoming().addedByUid == existing().addedByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'text', 'category', 'authorName'
+        ]);
+      allow delete: if isValidId(factId) && isOfficer();
+    }
+  }
+}

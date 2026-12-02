@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Клан Микуево — Заявки и тикет-система</title>
+    <meta name="description" content="Официальный сайт Minecraft-клана Микуево. О клане, роли Сборщик, Фермер, Строитель и подача тикета на вступление." />
+    <meta property="og:title" content="Клан Микуево — Заявки и тикет-система" />
+    <meta property="og:description" content="Официальный сайт Minecraft-клана Микуево. О клане, роли Сборщик, Фермер, Строитель и подача тикета на вступление." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700&family=Unbounded:wght@500;600;700&display=swap" rel="stylesheet" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('mikuevo-theme');
+          if (saved === 'dark') {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-[#F6FBFB] dark:bg-[#0E171A] text-[#1D2F33] dark:text-[#EAF6F6] antialiased selection:bg-[#7DE0D8] selection:text-[#083431] dark:selection:bg-[#47CFC5] dark:selection:text-[#072624]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

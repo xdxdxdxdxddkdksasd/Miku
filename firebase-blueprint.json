@@ -1,0 +1,449 @@
+{
+  "entities": {
+    "Ticket": {
+      "title": "Clan Recruitment Ticket",
+      "description": "Application ticket submitted by a candidate wishing to join Clan Mikuevo.",
+      "type": "object",
+      "properties": {
+        "ticketCode": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 24,
+          "pattern": "^MKV-[0-9]{4,6}$",
+          "description": "Human-readable clan ticket identifier."
+        },
+        "applicantUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the applicant."
+        },
+        "applicantEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Verified Google account email of the applicant."
+        },
+        "callsign": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "description": "In-game nickname or callsign."
+        },
+        "contact": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "description": "Discord tag or Telegram handle for voice check."
+        },
+        "age": {
+          "type": "integer",
+          "description": "Applicant age in years (14 to 80)."
+        },
+        "timezonePrime": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "description": "Typical prime-time availability window."
+        },
+        "targetSquad": {
+          "type": "string",
+          "enum": ["collector", "farmer", "builder", "pvp", "farm"],
+          "maxLength": 24,
+          "description": "Preferred Minecraft clan role: collector, farmer, or builder."
+        },
+        "gameAndRole": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Primary game discipline and preferred tactical role."
+        },
+        "hoursPlayed": {
+          "type": "integer",
+          "description": "Total competitive or game hours."
+        },
+        "experience": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1200,
+          "description": "Previous clans, achievements, and motivation to join Mikuevo."
+        },
+        "portfolioUrl": {
+          "type": "string",
+          "maxLength": 256,
+          "description": "Optional link to stats profile or highlight clips."
+        },
+        "notifyByEmail": {
+          "type": "boolean",
+          "description": "Whether the applicant wants email notifications when clan officers reply."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "in_review", "accepted", "rejected"],
+          "maxLength": 24,
+          "description": "Current review status of the ticket."
+        },
+        "assignedClan": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Clan division assigned upon officer decision."
+        },
+        "decisionNote": {
+          "type": "string",
+          "maxLength": 800,
+          "description": "Official verdict message from the reviewing officer."
+        },
+        "reviewedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "UID of the officer who handled the ticket."
+        },
+        "reviewedByName": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Display callsign of the reviewing officer."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "ticketCode",
+        "applicantUid",
+        "applicantEmail",
+        "callsign",
+        "contact",
+        "age",
+        "timezonePrime",
+        "targetSquad",
+        "gameAndRole",
+        "hoursPlayed",
+        "experience",
+        "portfolioUrl",
+        "status",
+        "assignedClan",
+        "decisionNote",
+        "reviewedByUid",
+        "reviewedByName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TicketMessage": {
+      "title": "Ticket Discussion Message",
+      "description": "Follow-up message inside a recruitment ticket thread between applicant and clan officer.",
+      "type": "object",
+      "properties": {
+        "ticketId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent ticket document ID."
+        },
+        "ticketApplicantUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the parent ticket owner for query scoping."
+        },
+        "senderUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the message author."
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Author callsign or display name."
+        },
+        "senderRole": {
+          "type": "string",
+          "enum": ["applicant", "officer"],
+          "maxLength": 16,
+          "description": "Role of the message sender."
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "Message text content."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": [
+        "ticketId",
+        "ticketApplicantUid",
+        "senderUid",
+        "senderName",
+        "senderRole",
+        "body",
+        "createdAt"
+      ]
+    },
+    "AdminOfficer": {
+      "title": "Clan Officer",
+      "description": "Authorized clan officer permitted to review, accept, and reject recruitment tickets.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the officer."
+        },
+        "callsign": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "description": "Officer callsign."
+        },
+        "roleTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "description": "Officer rank or division responsibility."
+        },
+        "addedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin who granted officer access."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "callsign",
+        "roleTitle",
+        "addedByUid",
+        "createdAt"
+      ]
+    },
+    "StaffMember": {
+      "title": "Clan Staff Member",
+      "description": "Public staff directory profile displayed in the Staff section of Clan Mikuevo.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Staff card document identifier."
+        },
+        "callsign": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "description": "Minecraft nickname of the staff member."
+        },
+        "staffRole": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 48,
+          "description": "Staff position title inside the clan."
+        },
+        "squad": {
+          "type": "string",
+          "enum": ["leader", "collector", "farmer", "builder"],
+          "maxLength": 24,
+          "description": "Clan division or leadership specialization."
+        },
+        "bio": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 240,
+          "description": "Short public description of responsibilities."
+        },
+        "contact": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "description": "Public Discord or Telegram handle."
+        },
+        "order": {
+          "type": "integer",
+          "description": "Display sort priority (0-999)."
+        },
+        "addedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the officer who added this staff card."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "callsign",
+        "staffRole",
+        "squad",
+        "bio",
+        "contact",
+        "order",
+        "addedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SnakeScore": {
+      "title": "Snake Leaderboard Entry",
+      "description": "Personal high score entry for a player in the Miku Snake waiting mini-game.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the player."
+        },
+        "callsign": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "description": "Player Minecraft nickname shown on leaderboard."
+        },
+        "score": {
+          "type": "integer",
+          "description": "Highest achieved Snake score."
+        },
+        "speed": {
+          "type": "string",
+          "enum": ["chill", "normal", "fast"],
+          "maxLength": 16,
+          "description": "Speed mode of the best run."
+        },
+        "gamesPlayed": {
+          "type": "integer",
+          "description": "Total completed runs by the player."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest high score."
+        }
+      },
+      "required": [
+        "uid",
+        "callsign",
+        "score",
+        "speed",
+        "gamesPlayed",
+        "updatedAt"
+      ]
+    },
+    "FunFact": {
+      "title": "Hatsune Miku Fun Fact",
+      "description": "Curated or admin-added Hatsune Miku fun fact displayed at the top of the site.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Document identifier."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 220,
+          "description": "Fun fact copy."
+        },
+        "category": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "description": "Short topic label."
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "description": "Nickname of the admin who added the fact."
+        },
+        "addedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin who created the fact."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "text",
+        "category",
+        "authorName",
+        "addedByUid",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/Ticket" },
+      "description": "Recruitment application tickets submitted to Clan Mikuevo."
+    },
+    "/tickets/{ticketId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/TicketMessage" },
+      "description": "Discussion thread messages attached to a specific recruitment ticket."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminOfficer" },
+      "description": "Clan officers authorized to manage and decide recruitment tickets."
+    },
+    "/staff/{memberId}": {
+      "schema": { "$ref": "#/entities/StaffMember" },
+      "description": "Public clan leadership and staff roster displayed in the Staff page."
+    },
+    "/snakeScores/{uid}": {
+      "schema": { "$ref": "#/entities/SnakeScore" },
+      "description": "Public top leaderboard scores for the Miku Snake mini-game."
+    },
+    "/funFacts/{factId}": {
+      "schema": { "$ref": "#/entities/FunFact" },
+      "description": "Hatsune Miku fun facts displayed in the top banner and managed by clan admins."
+    }
+  }
+}

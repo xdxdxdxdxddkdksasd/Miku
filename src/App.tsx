@@ -15,6 +15,7 @@ import { MyTicketsView } from './components/MyTicketsView';
 import { Navbar } from './components/Navbar';
 import { OfficerDeskView, type OfficerDeskTab } from './components/OfficerDeskView';
 import { RolesView } from './components/RolesView';
+import { RulesView } from './components/RulesView';
 import { ToastStack } from './components/ToastStack';
 import { WorkspaceToolbar } from './components/WorkspaceToolbar';
 import { auth, googleProvider } from './firebase';
@@ -268,6 +269,10 @@ function AppShell() {
           />
         )}
 
+        {currentView === 'rules' && (
+          <RulesView onApplyClick={handleApplyClick} />
+        )}
+
         {currentView === 'roles' && (
           <RolesView
             selectedSquad={selectedSquad}
@@ -336,6 +341,13 @@ function AppShell() {
               className="hover:text-[#0E837B] dark:hover:text-[#6EE0D8] transition-colors cursor-pointer"
             >
               О клане
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNavigate('rules')}
+              className="hover:text-[#0E837B] dark:hover:text-[#6EE0D8] transition-colors cursor-pointer"
+            >
+              Правила
             </button>
             <button
               type="button"

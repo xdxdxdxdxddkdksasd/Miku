@@ -83,6 +83,7 @@ export interface AppNotification {
 
 export type AppView =
   | 'landing'
+  | 'rules'
   | 'roles'
   | 'facts'
   | 'my-tickets'

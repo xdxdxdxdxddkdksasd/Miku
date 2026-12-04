@@ -115,13 +115,13 @@ service cloud.firestore {
       && data.updatedAt is timestamp;
     }
 
-    function isValidSnakeScore(data, uid) {
+    function isValidSnakeScore(data) {
       return data.keys().hasAll([
         'uid', 'callsign', 'score', 'speed', 'gamesPlayed', 'updatedAt'
       ]) && data.keys().hasOnly([
         'uid', 'callsign', 'score', 'speed', 'gamesPlayed', 'updatedAt'
       ])
-      && data.uid is string && data.uid == uid && isValidId(data.uid)
+      && data.uid is string && isValidId(data.uid)
       && data.callsign is string && data.callsign.size() >= 2 && data.callsign.size() <= 32
       && data.score is int && data.score >= 0 && data.score <= 99999
       && data.speed is string && data.speed.size() <= 16 && data.speed in ['chill', 'normal', 'fast']
@@ -207,7 +207,9 @@ service cloud.firestore {
           )
         );
 
-      allow delete: if false;
+      allow delete: if isValidId(ticketId) && isVerifiedUser() && (
+        existing().applicantUid == request.auth.uid || isOfficer()
+      );
 
       match /messages/{messageId} {
         allow get: if isValidId(ticketId) && isValidId(messageId) && isVerifiedUser() && (
@@ -234,7 +236,11 @@ service cloud.firestore {
           );
 
         allow update: if false;
-        allow delete: if false;
+
+        allow delete: if isValidId(ticketId) && isValidId(messageId) && isVerifiedUser() && (
+          get(/databases/$(database)/documents/tickets/$(ticketId)).data.applicantUid == request.auth.uid
+          || isOfficer()
+        );
       }
     }
 
@@ -282,25 +288,27 @@ service cloud.firestore {
       allow delete: if isValidId(memberId) && isOfficer();
     }
 
-    match /snakeScores/{uid} {
-      allow get: if isValidId(uid);
+    match /snakeScores/{scoreId} {
+      allow get: if isValidId(scoreId);
       allow list: if true;
-      allow create: if isValidId(uid)
+      allow create: if isValidId(scoreId)
         && isVerifiedUser()
-        && uid == request.auth.uid
-        && isValidSnakeScore(incoming(), uid)
+        && isValidSnakeScore(incoming())
+        && incoming().uid == request.auth.uid
+        && (scoreId == request.auth.uid + '_' + incoming().speed || scoreId == request.auth.uid)
         && incoming().updatedAt == request.time;
-      allow update: if isValidId(uid)
+      allow update: if isValidId(scoreId)
         && isVerifiedUser()
-        && uid == request.auth.uid
-        && isValidSnakeScore(incoming(), uid)
+        && isValidSnakeScore(incoming())
         && incoming().uid == existing().uid
+        && incoming().uid == request.auth.uid
+        && (scoreId == request.auth.uid + '_' + incoming().speed || scoreId == request.auth.uid)
         && incoming().score >= existing().score
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'callsign', 'score', 'speed', 'gamesPlayed', 'updatedAt'
         ]);
-      allow delete: if isValidId(uid) && isOfficer();
+      allow delete: if isValidId(scoreId) && isOfficer();
     }
 
     match /funFacts/{factId} {

@@ -17,10 +17,12 @@ import {
   Gamepad2,
   LogOut,
   Plus,
+  Trash2,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { SQUAD_LABELS, type TargetSquad, type ThemeMode, type Ticket } from '../types';
+import { deleteTicketWithMessages } from '../utils/ticketActions';
 import { FIELD_LIMITS, sanitizeString } from '../utils/validation';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import { SnakeGame } from './SnakeGame';
@@ -63,6 +65,9 @@ export function MyTicketsView({
   const [editExp, setEditExp] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingTicket, setDeletingTicket] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [showSnake, setShowSnake] = useState(false);
 
   useEffect(() => {
@@ -141,6 +146,8 @@ export function MyTicketsView({
   }, [tickets, selectedId]);
 
   useEffect(() => {
+    setConfirmDeleteId(null);
+    setDeleteError(null);
     if (activeTicket?.id) {
       onMarkTicketRead(activeTicket.id);
     }
@@ -197,6 +204,25 @@ export function MyTicketsView({
       handleFirestoreError(err, OperationType.UPDATE, path);
     } finally {
       setSavingEdit(false);
+    }
+  };
+
+  const handleDeleteTicket = async (ticketId: string) => {
+    if (!user) return;
+    setDeletingTicket(true);
+    setDeleteError(null);
+    try {
+      onMarkTicketRead(ticketId);
+      await deleteTicketWithMessages(ticketId, 'applicant', user.uid);
+      setConfirmDeleteId(null);
+      if (selectedId === ticketId) {
+        setSelectedId(null);
+      }
+    } catch (err) {
+      setDeleteError('Не удалось удалить тикет. Попробуй ещё раз.');
+      handleFirestoreError(err, OperationType.DELETE, `tickets/${ticketId}`);
+    } finally {
+      setDeletingTicket(false);
     }
   };
 
@@ -383,8 +409,53 @@ export function MyTicketsView({
                       {activeTicket.callsign}
                     </h2>
                   </div>
-                  <StatusText status={activeTicket.status} />
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <StatusText status={activeTicket.status} />
+
+                    {confirmDeleteId === activeTicket.id ? (
+                      <div className="flex items-center gap-1.5 bg-[#FDF3F8] dark:bg-[#311C2A] border border-[#F0B8D4] dark:border-[#5D314A] rounded-xl px-2.5 py-1">
+                        <span className="text-[11px] font-bold text-[#B43571] dark:text-[#F29BC3]">
+                          Удалить тикет?
+                        </span>
+                        <button
+                          type="button"
+                          disabled={deletingTicket}
+                          onClick={() => handleDeleteTicket(activeTicket.id)}
+                          className="text-[11px] font-bold bg-[#C63D7D] hover:bg-[#AE316C] disabled:opacity-50 text-white px-2.5 py-1 rounded-lg cursor-pointer whitespace-nowrap"
+                        >
+                          {deletingTicket ? '...' : 'Да'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={deletingTicket}
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="text-[11px] font-semibold text-[#5E777B] dark:text-[#96B4B7] hover:text-[#1D2F33] dark:hover:text-white px-2 py-1 rounded-lg cursor-pointer"
+                        >
+                          Отмена
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDeleteError(null);
+                          setConfirmDeleteId(activeTicket.id);
+                        }}
+                        aria-label={`Удалить тикет ${activeTicket.ticketCode}`}
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#6E888C] dark:text-[#96B4B7] hover:text-[#C63D7D] dark:hover:text-[#F29BC3] bg-[#F8FCFC] dark:bg-[#132227] border border-[#DCEEEB] dark:border-[#264147] hover:border-[#F0B8D4] dark:hover:border-[#5D314A] px-3 py-1.5 rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Удалить</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
+
+                {deleteError && (
+                  <p className="text-xs font-semibold text-[#C63D7D] dark:text-[#F29BC3]">
+                    {deleteError}
+                  </p>
+                )}
 
                 {/* Official Verdict Block */}
                 {(activeTicket.status === 'accepted' ||

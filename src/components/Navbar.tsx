@@ -36,7 +36,7 @@ export function Navbar({
           МИКУЕВО
         </button>
 
-        {/* Zone 2: Navigation tabs — 1: О клане, 2: Роли, 3: Фан-факты, 4: Мои тикеты, (admin-only: Панель клана) */}
+        {/* Zone 2: Navigation tabs — 1: О клане, 2: Правила, 3: Роли, 4: Фан-факты, 5: Мои тикеты, (admin-only: Панель клана) */}
         <nav className="hidden md:flex items-center gap-5 text-sm font-semibold text-[#5E777B] dark:text-[#96B4B7]">
           <button
             type="button"
@@ -48,6 +48,17 @@ export function Navbar({
             }`}
           >
             О клане
+          </button>
+          <button
+            type="button"
+            onClick={() => handleNav('rules')}
+            className={`py-1 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              currentView === 'rules'
+                ? 'border-[#47CFC5] text-[#1D2F33] dark:text-[#EAF6F6]'
+                : 'border-transparent hover:border-[#5CD6CD] hover:text-[#1D2F33] dark:hover:text-[#EAF6F6]'
+            }`}
+          >
+            Правила
           </button>
           <button
             type="button"
@@ -133,6 +144,17 @@ export function Navbar({
             }`}
           >
             О клане
+          </button>
+          <button
+            type="button"
+            onClick={() => handleNav('rules')}
+            className={`text-left py-2 cursor-pointer ${
+              currentView === 'rules'
+                ? 'text-[#0E837B] dark:text-[#6EE0D8]'
+                : 'hover:text-[#1D2F33] dark:hover:text-[#EAF6F6]'
+            }`}
+          >
+            Правила
           </button>
           <button
             type="button"

@@ -23,7 +23,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { db } from '../firebase';
 import {
   SNAKE_SPEED_LABELS,
@@ -73,9 +73,34 @@ const SPEED_MS: Record<SnakeSpeedTier, number> = {
   fast: 80,
 };
 
-const BEST_SCORE_KEY = 'mikuevo-snake-best';
+const SPEED_TIERS: SnakeSpeedTier[] = ['chill', 'normal', 'fast'];
+const LEGACY_BEST_KEY = 'mikuevo-snake-best';
+const BEST_KEY_PREFIX = 'mikuevo-snake-best-';
 const GAMES_COUNT_KEY = 'mikuevo-snake-games';
 const NICK_STORAGE_KEY = 'mikuevo-snake-nick';
+
+function loadBestBySpeed(): Record<SnakeSpeedTier, number> {
+  const result: Record<SnakeSpeedTier, number> = {
+    chill: 0,
+    normal: 0,
+    fast: 0,
+  };
+  try {
+    SPEED_TIERS.forEach((tier) => {
+      const val = Number(localStorage.getItem(`${BEST_KEY_PREFIX}${tier}`) || '0');
+      result[tier] = Number.isFinite(val) && val > 0 ? val : 0;
+    });
+    if (result.normal === 0) {
+      const legacy = Number(localStorage.getItem(LEGACY_BEST_KEY) || '0');
+      if (Number.isFinite(legacy) && legacy > 0) {
+        result.normal = legacy;
+      }
+    }
+  } catch {
+    // ignore storage read error
+  }
+  return result;
+}
 
 function createInitialSnake(): Point[] {
   return [
@@ -114,14 +139,9 @@ export function SnakeGame({
 
   const [gameState, setGameState] = useState<GameState>('TITLE_MENU');
   const [score, setScore] = useState(0);
-  const [bestScore, setBestScore] = useState<number>(() => {
-    try {
-      const saved = Number(localStorage.getItem(BEST_SCORE_KEY) || '0');
-      return Number.isFinite(saved) ? saved : 0;
-    } catch {
-      return 0;
-    }
-  });
+  const [bestBySpeed, setBestBySpeed] = useState<Record<SnakeSpeedTier, number>>(
+    loadBestBySpeed
+  );
   const [gamesPlayed, setGamesPlayed] = useState<number>(() => {
     try {
       const saved = Number(localStorage.getItem(GAMES_COUNT_KEY) || '0');
@@ -141,8 +161,9 @@ export function SnakeGame({
   const [nickSavedToast, setNickSavedToast] = useState(false);
 
   const [speed, setSpeed] = useState<SnakeSpeedTier>('normal');
+  const [leaderboardSpeed, setLeaderboardSpeed] = useState<SnakeSpeedTier>('normal');
   const [muted, setMuted] = useState(false);
-  const [leaderboard, setLeaderboard] = useState<SnakeScoreEntry[]>([]);
+  const [allScores, setAllScores] = useState<SnakeScoreEntry[]>([]);
 
   const snakeRef = useRef<Point[]>(createInitialSnake());
   const dirRef = useRef<Point>({ x: 1, y: 0 });
@@ -150,12 +171,12 @@ export function SnakeGame({
   const foodRef = useRef<FoodItem>(spawnFood(snakeRef.current));
   const popupsRef = useRef<FloatingPopup[]>([]);
   const scoreRef = useRef(0);
-  const bestScoreRef = useRef(bestScore);
+  const bestBySpeedRef = useRef<Record<SnakeSpeedTier, number>>(bestBySpeed);
   const gamesPlayedRef = useRef(gamesPlayed);
 
   useEffect(() => {
-    bestScoreRef.current = bestScore;
-  }, [bestScore]);
+    bestBySpeedRef.current = bestBySpeed;
+  }, [bestBySpeed]);
 
   useEffect(() => {
     gamesPlayedRef.current = gamesPlayed;
@@ -169,45 +190,62 @@ export function SnakeGame({
     }
   }, [user, nickname]);
 
-  // Listen to live top players leaderboard
+  // Listen to live top players across all speed modes
   useEffect(() => {
     const q = query(
       collection(db, 'snakeScores'),
       orderBy('score', 'desc'),
-      limit(10)
+      limit(100)
     );
     const unsub = onSnapshot(
       q,
       (snap) => {
         const list: SnakeScoreEntry[] = snap.docs.map((d) => {
           const data = d.data();
+          const tier = data.speed as SnakeSpeedTier;
           return {
-            uid: d.id,
+            uid: String(data.uid ?? d.id),
             callsign: String(data.callsign ?? 'Игрок'),
             score: Number(data.score ?? 0),
-            speed: (data.speed as SnakeSpeedTier) ?? 'normal',
+            speed: SPEED_TIERS.includes(tier) ? tier : 'normal',
             gamesPlayed: Number(data.gamesPlayed ?? 1),
             updatedAt: data.updatedAt ?? null,
           };
         });
-        setLeaderboard(list);
+        setAllScores(list);
 
         if (user) {
-          const ownEntry = list.find((e) => e.uid === user.uid);
-          if (ownEntry) {
-            if (ownEntry.score > bestScoreRef.current) {
-              bestScoreRef.current = ownEntry.score;
-              setBestScore(ownEntry.score);
-              try {
-                localStorage.setItem(BEST_SCORE_KEY, String(ownEntry.score));
-              } catch {
-                // ignore
+          const nextBest = { ...bestBySpeedRef.current };
+          let bestChanged = false;
+          let maxGames = gamesPlayedRef.current;
+
+          list
+            .filter((e) => e.uid === user.uid)
+            .forEach((ownEntry) => {
+              if (ownEntry.score > nextBest[ownEntry.speed]) {
+                nextBest[ownEntry.speed] = ownEntry.score;
+                bestChanged = true;
+                try {
+                  localStorage.setItem(
+                    `${BEST_KEY_PREFIX}${ownEntry.speed}`,
+                    String(ownEntry.score)
+                  );
+                } catch {
+                  // ignore
+                }
               }
-            }
-            if (ownEntry.gamesPlayed > gamesPlayedRef.current) {
-              gamesPlayedRef.current = ownEntry.gamesPlayed;
-              setGamesPlayed(ownEntry.gamesPlayed);
-            }
+              if (ownEntry.gamesPlayed > maxGames) {
+                maxGames = ownEntry.gamesPlayed;
+              }
+            });
+
+          if (bestChanged) {
+            bestBySpeedRef.current = nextBest;
+            setBestBySpeed(nextBest);
+          }
+          if (maxGames > gamesPlayedRef.current) {
+            gamesPlayedRef.current = maxGames;
+            setGamesPlayed(maxGames);
           }
         }
       },
@@ -219,19 +257,39 @@ export function SnakeGame({
     return () => unsub();
   }, [user]);
 
+  const modeLeaderboard = useMemo(() => {
+    const byPlayer = new Map<string, SnakeScoreEntry>();
+    allScores
+      .filter((entry) => entry.speed === leaderboardSpeed)
+      .forEach((entry) => {
+        const existing = byPlayer.get(entry.uid);
+        if (!existing || entry.score > existing.score) {
+          byPlayer.set(entry.uid, entry);
+        }
+      });
+    return Array.from(byPlayer.values())
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 10);
+  }, [allScores, leaderboardSpeed]);
+
   const syncScoreToCloud = useCallback(
     async (newScore: number, nextGamesCount: number, runSpeed: SnakeSpeedTier) => {
       if (!user || !user.emailVerified) return;
-      const ownCloud = leaderboard.find((e) => e.uid === user.uid);
-      const topToSave = Math.max(newScore, bestScoreRef.current, ownCloud?.score ?? 0);
+      const ownCloudBest = allScores
+        .filter((e) => e.uid === user.uid && e.speed === runSpeed)
+        .reduce((max, e) => Math.max(max, e.score), 0);
+      const topToSave = Math.max(newScore, bestBySpeedRef.current[runSpeed], ownCloudBest);
+      if (topToSave <= 0 && newScore <= 0) return;
+
       const callsignClean = sanitizeString(
         nickname.trim() || user.displayName || user.email?.split('@')[0] || 'MikuPlayer',
         FIELD_LIMITS.callsign.max
       );
       if (callsignClean.length < 2) return;
 
+      const docId = `${user.uid}_${runSpeed}`;
       try {
-        await setDoc(doc(db, 'snakeScores', user.uid), {
+        await setDoc(doc(db, 'snakeScores', docId), {
           uid: user.uid,
           callsign: callsignClean,
           score: topToSave,
@@ -243,7 +301,7 @@ export function SnakeGame({
         // keep game uninterrupted if cloud write is skipped
       }
     },
-    [user, leaderboard, nickname]
+    [user, allScores, nickname]
   );
 
   const handleSaveNickname = async () => {
@@ -255,11 +313,23 @@ export function SnakeGame({
     } catch {
       // ignore
     }
-    if (user && user.emailVerified && bestScoreRef.current > 0) {
-      await syncScoreToCloud(bestScoreRef.current, Math.max(1, gamesPlayedRef.current), speed);
+    if (user && user.emailVerified) {
+      const tiersWithScore = SPEED_TIERS.filter((t) => bestBySpeedRef.current[t] > 0);
+      for (const tier of tiersWithScore) {
+        await syncScoreToCloud(
+          bestBySpeedRef.current[tier],
+          Math.max(1, gamesPlayedRef.current),
+          tier
+        );
+      }
     }
     setNickSavedToast(true);
     setTimeout(() => setNickSavedToast(false), 1800);
+  };
+
+  const handleSelectSpeed = (tier: SnakeSpeedTier) => {
+    setSpeed(tier);
+    setLeaderboardSpeed(tier);
   };
 
   const drawBoard = useCallback(() => {
@@ -468,11 +538,15 @@ export function SnakeGame({
           color: food.bonus ? '#EA6CA8' : '#0E837B',
         });
 
-        if (nextScore > bestScoreRef.current) {
-          bestScoreRef.current = nextScore;
-          setBestScore(nextScore);
+        if (nextScore > bestBySpeedRef.current[speed]) {
+          const updatedBest = {
+            ...bestBySpeedRef.current,
+            [speed]: nextScore,
+          };
+          bestBySpeedRef.current = updatedBest;
+          setBestBySpeed(updatedBest);
           try {
-            localStorage.setItem(BEST_SCORE_KEY, String(nextScore));
+            localStorage.setItem(`${BEST_KEY_PREFIX}${speed}`, String(nextScore));
           } catch {
             // ignore
           }
@@ -517,6 +591,7 @@ export function SnakeGame({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [gameState, changeDirection]);
 
+  const currentBest = bestBySpeed[speed];
   const canvasW = GRID_COLS * CELL_PX;
   const canvasH = GRID_ROWS * CELL_PX;
 
@@ -535,20 +610,20 @@ export function SnakeGame({
                 </strong>
               </span>
               <span className="text-[#587478] dark:text-[#96B4B7]">
-                Рекорд:{' '}
+                Рекорд ({SNAKE_SPEED_LABELS[speed]}):{' '}
                 <strong className="text-[#C63D7D] dark:text-[#F29BC3] text-sm">
-                  {bestScore}
+                  {currentBest}
                 </strong>
               </span>
             </div>
 
             <div className="flex items-center gap-1.5">
               <div className="flex items-center p-0.5 rounded-lg bg-[#EFF9F8] dark:bg-[#132227] border border-[#D4ECEA] dark:border-[#243E44]">
-                {(['chill', 'normal', 'fast'] as SnakeSpeedTier[]).map((tier) => (
+                {SPEED_TIERS.map((tier) => (
                   <button
                     key={tier}
                     type="button"
-                    onClick={() => setSpeed(tier)}
+                    onClick={() => handleSelectSpeed(tier)}
                     className={`px-2 py-1 text-[11px] font-bold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                       speed === tier
                         ? 'bg-[#5CD6CD] text-[#083532]'
@@ -630,7 +705,7 @@ export function SnakeGame({
                       className="inline-flex items-center gap-2 bg-[#5CD6CD] hover:bg-[#45C7BE] text-[#083532] text-xs font-bold px-5 py-2.5 rounded-xl transition-all cursor-pointer whitespace-nowrap"
                     >
                       <Play className="w-3.5 h-3.5" />
-                      <span>Играть</span>
+                      <span>Играть ({SNAKE_SPEED_LABELS[speed]})</span>
                     </button>
                   </>
                 )}
@@ -664,7 +739,7 @@ export function SnakeGame({
                 {gameState === 'GAME_OVER' && (
                   <>
                     <p className="font-display text-base font-bold text-[#C63D7D] dark:text-[#F29BC3]">
-                      Счёт: {score} · Рекорд: {bestScore}
+                      Счёт: {score} · Рекорд ({SNAKE_SPEED_LABELS[speed]}): {currentBest}
                     </p>
                     <button
                       type="button"
@@ -724,13 +799,13 @@ export function SnakeGame({
           </div>
         </div>
 
-        {/* Right: Single clean Top Players card */}
+        {/* Right: Single clean Top Players card with mode filter */}
         <div className={`${compact ? '' : 'lg:col-span-5'} bg-[#F8FCFC] dark:bg-[#132227] border border-[#DCEEEB] dark:border-[#264147] rounded-xl overflow-hidden`}>
           <div className="px-4 py-3 border-b border-[#DCEEEB] dark:border-[#243E45] space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 font-display text-xs font-bold text-[#1D2F33] dark:text-[#EAF6F6]">
                 <Trophy className="w-3.5 h-3.5 text-[#C63D7D] dark:text-[#F29BC3]" />
-                <span>Топ игроков</span>
+                <span>Топ · {SNAKE_SPEED_LABELS[leaderboardSpeed]}</span>
               </span>
               {!user && onSignIn && (
                 <button
@@ -742,6 +817,25 @@ export function SnakeGame({
                   <span>Войти</span>
                 </button>
               )}
+            </div>
+
+            {/* Mode tabs for viewing records per mode */}
+            <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-[#EFF9F8] dark:bg-[#101C20] border border-[#D4ECEA] dark:border-[#243E44]">
+              {SPEED_TIERS.map((tier) => (
+                <button
+                  key={tier}
+                  type="button"
+                  onClick={() => setLeaderboardSpeed(tier)}
+                  className={`py-1 px-2 text-[11px] font-bold rounded-md transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
+                    leaderboardSpeed === tier
+                      ? 'bg-[#5CD6CD] text-[#083532]'
+                      : 'text-[#587478] dark:text-[#8EB0B3] hover:text-[#1D2F33] dark:hover:text-white'
+                  }`}
+                >
+                  {SNAKE_SPEED_LABELS[tier]}
+                  {bestBySpeed[tier] > 0 ? ` · ${bestBySpeed[tier]}` : ''}
+                </button>
+              ))}
             </div>
 
             <div className="flex gap-1.5">
@@ -765,17 +859,17 @@ export function SnakeGame({
             </div>
           </div>
 
-          {leaderboard.length === 0 ? (
+          {modeLeaderboard.length === 0 ? (
             <p className="p-5 text-xs text-[#5E777B] dark:text-[#96B4B7] text-center">
-              Рекордов пока нет — сыграй первым!
+              Рекордов в режиме «{SNAKE_SPEED_LABELS[leaderboardSpeed]}» пока нет — сыграй первым!
             </p>
           ) : (
             <div className="divide-y divide-[#E5F2F1] dark:divide-[#21383D] max-h-64 overflow-y-auto">
-              {leaderboard.map((entry, idx) => {
+              {modeLeaderboard.map((entry, idx) => {
                 const isMe = user?.uid === entry.uid;
                 return (
                   <div
-                    key={entry.uid}
+                    key={`${entry.uid}-${entry.speed}`}
                     className={`px-3.5 py-2 flex items-center justify-between gap-2 text-xs ${
                       isMe ? 'bg-[#EAF9F8] dark:bg-[#173338]' : ''
                     }`}

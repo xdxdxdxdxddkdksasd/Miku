@@ -346,7 +346,7 @@
           "type": "string",
           "enum": ["chill", "normal", "fast"],
           "maxLength": 16,
-          "description": "Speed mode of the best run."
+          "description": "Speed mode for this leaderboard record."
         },
         "gamesPlayed": {
           "type": "integer",
@@ -437,9 +437,9 @@
       "schema": { "$ref": "#/entities/StaffMember" },
       "description": "Public clan leadership and staff roster displayed in the Staff page."
     },
-    "/snakeScores/{uid}": {
+    "/snakeScores/{scoreId}": {
       "schema": { "$ref": "#/entities/SnakeScore" },
-      "description": "Public top leaderboard scores for the Miku Snake mini-game."
+      "description": "Public top leaderboard scores per speed mode for the Miku Snake mini-game ({uid}_{speed})."
     },
     "/funFacts/{factId}": {
       "schema": { "$ref": "#/entities/FunFact" },

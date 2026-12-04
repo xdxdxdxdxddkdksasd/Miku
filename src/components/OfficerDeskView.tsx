@@ -43,6 +43,7 @@ import {
   type TicketStatus,
 } from '../types';
 import { STARTER_FUN_FACTS } from '../utils/starterData';
+import { deleteTicketWithMessages } from '../utils/ticketActions';
 import { FIELD_LIMITS, sanitizeString } from '../utils/validation';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import { MinecraftSkinAvatar } from './MinecraftSkinAvatar';
@@ -101,6 +102,8 @@ export function OfficerDeskView({
   const [savingDecision, setSavingDecision] = useState(false);
   const [decisionError, setDecisionError] = useState<string | null>(null);
   const [decisionFeedback, setDecisionFeedback] = useState<string | null>(null);
+  const [confirmDeleteTicketId, setConfirmDeleteTicketId] = useState<string | null>(null);
+  const [deletingTicket, setDeletingTicket] = useState(false);
 
   const [officers, setOfficers] = useState<AdminOfficer[]>([]);
   const [newOfficerUid, setNewOfficerUid] = useState('');
@@ -320,6 +323,7 @@ export function OfficerDeskView({
     setDecisionNote(activeTicket.decisionNote || '');
     setDecisionError(null);
     setDecisionFeedback(null);
+    setConfirmDeleteTicketId(null);
   }, [activeTicket?.id]);
 
   const officerDisplayName = useMemo(() => {
@@ -379,6 +383,26 @@ export function OfficerDeskView({
       handleFirestoreError(err, OperationType.UPDATE, path);
     } finally {
       setSavingDecision(false);
+    }
+  };
+
+  const handleDeleteTicket = async (ticketId: string) => {
+    if (!user) return;
+    setDeletingTicket(true);
+    setDecisionError(null);
+    setDecisionFeedback(null);
+    try {
+      onMarkTicketRead(ticketId);
+      await deleteTicketWithMessages(ticketId, 'officer', user.uid);
+      setConfirmDeleteTicketId(null);
+      if (selectedId === ticketId) {
+        setSelectedId(null);
+      }
+    } catch (err) {
+      setDecisionError('Не удалось удалить тикет.');
+      handleFirestoreError(err, OperationType.DELETE, `tickets/${ticketId}`);
+    } finally {
+      setDeletingTicket(false);
     }
   };
 
@@ -1067,7 +1091,43 @@ export function OfficerDeskView({
                           {activeTicket.applicantEmail} · {activeTicket.contact}
                         </p>
                       </div>
-                      <StatusText status={activeTicket.status} />
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <StatusText status={activeTicket.status} />
+
+                        {confirmDeleteTicketId === activeTicket.id ? (
+                          <div className="flex items-center gap-1.5 bg-[#FDF3F8] dark:bg-[#311C2A] border border-[#F0B8D4] dark:border-[#5D314A] rounded-xl px-2.5 py-1">
+                            <span className="text-[11px] font-bold text-[#B43571] dark:text-[#F29BC3]">
+                              Удалить?
+                            </span>
+                            <button
+                              type="button"
+                              disabled={deletingTicket}
+                              onClick={() => handleDeleteTicket(activeTicket.id)}
+                              className="text-[11px] font-bold bg-[#C63D7D] hover:bg-[#AE316C] disabled:opacity-50 text-white px-2.5 py-1 rounded-lg cursor-pointer whitespace-nowrap"
+                            >
+                              {deletingTicket ? '...' : 'Да'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={deletingTicket}
+                              onClick={() => setConfirmDeleteTicketId(null)}
+                              className="text-[11px] font-semibold text-[#5E777B] dark:text-[#96B4B7] hover:text-[#1D2F33] dark:hover:text-white px-2 py-1 rounded-lg cursor-pointer"
+                            >
+                              Отмена
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteTicketId(activeTicket.id)}
+                            aria-label={`Удалить тикет ${activeTicket.ticketCode}`}
+                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#6E888C] dark:text-[#96B4B7] hover:text-[#C63D7D] dark:hover:text-[#F29BC3] bg-[#F8FCFC] dark:bg-[#132227] border border-[#DCEEEB] dark:border-[#264147] hover:border-[#F0B8D4] dark:hover:border-[#5D314A] px-3 py-1.5 rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Удалить</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
 
                     {/* Candidate metadata grid */}

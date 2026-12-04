@@ -269,14 +269,20 @@ export function useRealtimeNotifications(user: User | null, authReady: boolean) 
       const seenMsgIds = new Set<string>();
 
       const unsubThread = onSnapshot(
-        query(collection(db, 'tickets', ticket.id, 'messages'), orderBy('createdAt', 'asc')),
+        query(
+          collection(db, 'tickets', ticket.id, 'messages'),
+          where('ticketApplicantUid', '==', user.uid)
+        ),
         (msgSnap) => {
           if (!threadInitialized) {
             msgSnap.docs.forEach((d) => seenMsgIds.add(d.id));
             threadInitialized = true;
 
-            // Offline catch-up: check latest message in thread
-            const lastDoc = msgSnap.docs[msgSnap.docs.length - 1];
+            // Offline catch-up: check latest message in thread chronologically
+            const sortedDocs = [...msgSnap.docs].sort(
+              (a, b) => toMs(a.data().createdAt) - toMs(b.data().createdAt)
+            );
+            const lastDoc = sortedDocs[sortedDocs.length - 1];
             if (lastDoc) {
               const m = lastDoc.data();
               const senderUid = String(m.senderUid ?? '');

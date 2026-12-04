@@ -1,4 +1,11 @@
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import {
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut,
+  type User,
+} from 'firebase/auth';
+import { X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { AmbientParticles } from './components/AmbientParticles';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -93,10 +100,42 @@ function AppShell() {
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Не удалось войти через Google.';
-      if (!msg.includes('popup-closed-by-user')) {
-        setAuthError('Не удалось завершить вход. Разреши всплывающее окно и попробуй ещё раз.');
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code ?? '')
+          : '';
+      const msg = err instanceof Error ? err.message : '';
+
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        return;
       }
+
+      if (code === 'auth/unauthorized-domain' || msg.includes('unauthorized-domain')) {
+        const host = typeof window !== 'undefined' ? window.location.hostname : 'твой домен';
+        setAuthError(
+          `Домен «${host}» ещё не разрешён в Firebase. Открой Firebase Console → Authentication → Settings → Authorized domains и добавь «${host}».`
+        );
+        return;
+      }
+
+      if (code === 'auth/popup-blocked' || msg.includes('popup-blocked')) {
+        try {
+          await signInWithRedirect(auth, googleProvider);
+          return;
+        } catch {
+          setAuthError('Браузер заблокировал всплывающее окно Google. Разреши pop-up окна для этого сайта и попробуй снова.');
+          return;
+        }
+      }
+
+      if (code === 'auth/operation-not-supported-in-this-environment') {
+        setAuthError('В этом браузере или встроенном окне вход через Google заблокирован. Открой сайт в обычном браузере (Chrome / Safari).');
+        return;
+      }
+
+      setAuthError(
+        `Не удалось открыть вход Google${code ? ` (${code})` : ''}. Разреши всплывающие окна или проверь домен в Firebase Console.`
+      );
     }
   };
 
@@ -196,8 +235,19 @@ function AppShell() {
       />
 
       {authError && (
-        <div className="relative z-20 bg-[#FDF3F8] dark:bg-[#311C2A] border-b border-[#F3D2E3] dark:border-[#5D314A] px-6 py-2.5 text-center text-xs font-semibold text-[#B43571] dark:text-[#F29BC3]">
-          {authError}
+        <div
+          role="alert"
+          className="fixed top-20 left-1/2 -translate-x-1/2 z-50 w-[min(92vw,600px)] rounded-2xl bg-[#FDF3F8] dark:bg-[#311C2A] border border-[#EFAFD0] dark:border-[#6C3755] shadow-[0_18px_40px_-14px_rgba(198,61,125,0.4)] px-4 py-3.5 flex items-start justify-between gap-3 text-xs sm:text-sm font-semibold text-[#A12C63] dark:text-[#F6B4D3]"
+        >
+          <p className="leading-relaxed">{authError}</p>
+          <button
+            type="button"
+            onClick={() => setAuthError(null)}
+            aria-label="Закрыть сообщение об ошибке"
+            className="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 shrink-0 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
       )}
 

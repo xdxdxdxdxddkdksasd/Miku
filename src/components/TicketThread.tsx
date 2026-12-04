@@ -5,6 +5,7 @@ import {
   orderBy,
   query,
   serverTimestamp,
+  where,
 } from 'firebase/firestore';
 import { Send } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -37,33 +38,46 @@ export function TicketThread({
 
   useEffect(() => {
     const messagesPath = `tickets/${ticket.id}/messages`;
-    const q = query(collection(db, messagesPath), orderBy('createdAt', 'asc'));
+    const q =
+      viewerRole === 'applicant'
+        ? query(
+            collection(db, messagesPath),
+            where('ticketApplicantUid', '==', currentUid)
+          )
+        : query(collection(db, messagesPath), orderBy('createdAt', 'asc'));
 
     const unsub = onSnapshot(
       q,
       (snap) => {
-        const list: TicketMessage[] = snap.docs.map((docSnap) => {
-          const data = docSnap.data();
-          return {
-            id: docSnap.id,
-            ticketId: String(data.ticketId ?? ticket.id),
-            ticketApplicantUid: String(data.ticketApplicantUid ?? ticket.applicantUid),
-            senderUid: String(data.senderUid ?? ''),
-            senderName: String(data.senderName ?? 'Игрок'),
-            senderRole: data.senderRole === 'officer' ? 'officer' : 'applicant',
-            body: String(data.body ?? ''),
-            createdAt: data.createdAt ?? null,
-          };
-        });
+        const list: TicketMessage[] = snap.docs
+          .map((docSnap): TicketMessage => {
+            const data = docSnap.data();
+            return {
+              id: docSnap.id,
+              ticketId: String(data.ticketId ?? ticket.id),
+              ticketApplicantUid: String(data.ticketApplicantUid ?? ticket.applicantUid),
+              senderUid: String(data.senderUid ?? ''),
+              senderName: String(data.senderName ?? 'Игрок'),
+              senderRole: data.senderRole === 'officer' ? 'officer' : 'applicant',
+              body: String(data.body ?? ''),
+              createdAt: data.createdAt ?? null,
+            };
+          })
+          .sort((a, b) => {
+            const ta = a.createdAt?.toMillis?.() ?? Number.MAX_SAFE_INTEGER;
+            const tb = b.createdAt?.toMillis?.() ?? Number.MAX_SAFE_INTEGER;
+            return ta - tb;
+          });
         setMessages(list);
       },
       (err) => {
+        setErrorMsg('Не удалось загрузить историю сообщений.');
         handleFirestoreError(err, OperationType.LIST, messagesPath);
       }
     );
 
     return () => unsub();
-  }, [ticket.id, ticket.applicantUid]);
+  }, [ticket.id, ticket.applicantUid, viewerRole, currentUid]);
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
